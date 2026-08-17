@@ -1,0 +1,66 @@
+# このファイルを `sync-upstream.yml` にリネームして有効化する。
+#
+# upstream原文のスナップショットだけを更新し、変更があればPRを作る。
+# 日本語訳は変更しない。`.upstream-version` も更新しない。
+# `.upstream-version` は、日本語訳への反映が完了した時点で人間またはAIが更新する。
+#
+# 対象範囲を原文ルート全体ではなく navigation 掲載ページに限定する場合は、
+# 「Copy upstream docs」のstepを config/project.md の「対象ページの発見方法」に合わせて置き換える。
+name: Sync upstream documentation
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  UPSTREAM_REPO: '{{UPSTREAM_REPO}}'
+  UPSTREAM_BRANCH: '{{UPSTREAM_BRANCH}}'
+  UPSTREAM_DOCS_ROOT: '{{UPSTREAM_DOCS_ROOT}}'
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Fetch upstream
+        id: upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$UPSTREAM_BRANCH" \
+            --filter=blob:none --sparse \
+            "https://github.com/${UPSTREAM_REPO}.git" upstream-src
+          git -C upstream-src sparse-checkout set "$UPSTREAM_DOCS_ROOT"
+          sha=$(git -C upstream-src rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      # --delete でupstreamの削除・改名をスナップショットへ反映する。
+      - name: Copy upstream docs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p upstream/docs
+          rsync -a --delete \
+            "upstream-src/${UPSTREAM_DOCS_ROOT}/" upstream/docs/
+          rm -rf upstream-src
+
+      - name: Create pull request when upstream changed
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: chore/sync-upstream-docs
+          delete-branch: true
+          commit-message: 'chore: upstreamドキュメントを同期'
+          title: 'chore: upstreamドキュメントを同期'
+          body: |
+            `${{ env.UPSTREAM_REPO }}` の `${{ env.UPSTREAM_BRANCH }}`（`${{ steps.upstream.outputs.sha }}`）から原文を同期しました。
+
+            このPRではupstream原文だけを更新します。日本語訳への反映後に `.upstream-version` を `${{ steps.upstream.outputs.sha }}` へ更新してください。
+
+            影響を受けたページは `state/pages.md` で `needs-update` にしてください。
