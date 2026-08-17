@@ -1,0 +1,13 @@
+# 翻訳で使う用語のSSOT。対象ページに必要な最小限のみ記載する。
+# 左が原文表記、右が日本語版での表記。原文のまま使う語は同じ値を書く。
+terms:
+  component: コンポーネント
+  directive: ディレクティブ
+  property: プロパティ
+  method: メソッド
+  event: イベント
+  attribute: 属性
+  module: モジュール
+  bundle: バンドル
+  callback: コールバック
+  deprecated: 非推奨
